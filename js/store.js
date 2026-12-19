@@ -28,7 +28,7 @@ export function defaultState() {
       chronotype: null,     // 'morning' | 'evening' | 'between'
       bedtime: '22:30',
       breakStyle: null,     // 'short' | 'long' | 'unsure'
-      palette: 'sage',
+      palette: 'studio',
       method: 'balanced',   // default study method
     },
     classes: [],            // { id, name, color }
@@ -37,6 +37,7 @@ export function defaultState() {
     oneOffs: [],            // { id, date, start, end, label }
     activities: [],         // { id, name }
     plans: {},              // { 'YYYY-MM-DD': plan }
+    checkins: {},           // { assignmentId: 'YYYY-MM-DD' } last day "Not yet" was answered
     workChangedAt: 0,       // used to tell when a plan is out of date
   };
 }
@@ -54,6 +55,7 @@ export function newAssignment(fields) {
     status: 'todo',         // 'todo' | 'doing' | 'done'
     progress: 0,            // minutes of finished blocks
     deferUntil: null,       // pushed out of plans before this date
+    studyType: null,        // tests only: key of STUDY_TYPES
     createdAt: Date.now(),
     completedAt: null,
     ...fields,
@@ -80,6 +82,7 @@ function migrate(saved) {
   for (let d = 0; d < 7; d++) {
     if (!Array.isArray(s.routine[d]) || s.routine[d].length !== SLOTS) s.routine[d] = Array(SLOTS).fill(null);
   }
+  if (!s.checkins || typeof s.checkins !== 'object') s.checkins = {};
   // Drop plans older than two weeks.
   const today = todayISO();
   for (const k of Object.keys(s.plans || {})) {

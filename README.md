@@ -12,7 +12,7 @@ See [RESEARCH.md](RESEARCH.md) for the research behind every scheduling rule.
 - **Add**: a full page for entering assignments and tests. Only title and due date are required.
 - **Work**: everything entered, grouped by due date, with Not started / In progress / Completed
 - **Me**: weekly routine grid, one-time events, classes, free-time activities, default method, survey answers, palette, backup and restore
-- Honest overload warnings, an ask-first check-in for missed blocks, six palettes with automatic dark mode, and offline support
+- Honest overload warnings, an ask-first check-in for missed blocks, eight palettes (four light, four dark), and offline support
 
 ## Run it locally
 

@@ -1,18 +1,20 @@
 // Today tab: the day's plan, built by the schedule builder.
 import { state, update, assignmentById, classById } from '../store.js';
-import { METHODS, EVIDENCE, TEST_PROMPTS } from '../science.js';
+import { METHODS, EVIDENCE, studyStep, studyTypeOf } from '../science.js';
+import { studyTypeHtml } from './taskform.js';
 import {
   buildPlan, rebuildFromNow, defaultWindow, isStale, weekCheck, estimateOf, windDownMin,
 } from '../scheduler.js';
 import {
   esc, todayISO, addDays, fmtLongDate, fmtTime, fmtTimeShort, fmtDur, fmtDue, nowMin,
-  toMin, fromMin, toast, DAY_SHORT, weekday, parseISO,
+  toMin, fromMin, toast, DAY_SHORT, weekday, parseISO, daysBetween, fmtDate, openSheet,
 } from '../util.js';
 import { colorOf, openTaskSheet } from './work.js';
 
 let day = 'today';      // 'today' | 'tomorrow'
 let form = null;        // { date, start, end, method } while choosing
 let askReschedule = false;
+let checkinOpen = null; // assignment id whose "Not yet" follow-up is showing
 
 const ICON = {
   brk: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3v3M12 3v3"/></svg>',
@@ -56,6 +58,11 @@ export function render(root, app) {
       <p class="small" style="margin-top:6px">Try starting bigger tasks today, trimming estimates, or asking about an extension early.</p>
     </div>`;
   }
+
+  // "Are you finished?" check-in, one at a time. A missed-block question goes first.
+  const missedWaiting = isToday && plan && plan.blocks.some((b) => b.type === 'work' && b.status === 'pending' && b.end <= nowMin());
+  const ci = isToday && !missedWaiting ? pendingCheckin() : null;
+  if (ci) html += checkinHtml(ci);
 
   if (!plan) {
     html += active.length ? planForm(date) : emptyState();
@@ -108,6 +115,44 @@ export function render(root, app) {
     }
   }));
   root.querySelector('[data-leave]')?.addEventListener('click', () => { askReschedule = false; rerender(); });
+  // Check-in answers.
+  root.querySelector('[data-ci-done]')?.addEventListener('click', (e) => {
+    const id = e.currentTarget.dataset.ciDone;
+    const prev = { ...assignmentById(id) };
+    update((s) => { const a = s.assignments.find((x) => x.id === id); a.status = 'done'; a.completedAt = Date.now(); }, { workChanged: true });
+    checkinOpen = null;
+    rerender();
+    toast('Nice, that\'s done.', {
+      label: 'Undo',
+      run: () => {
+        update((s) => { const a = s.assignments.find((x) => x.id === id); a.status = prev.status; a.completedAt = prev.completedAt; }, { workChanged: true });
+        rerender();
+      },
+    });
+  });
+  root.querySelector('[data-ci-notyet]')?.addEventListener('click', (e) => { checkinOpen = e.currentTarget.dataset.ciNotyet; rerender(); });
+  root.querySelectorAll('[data-ci-more]').forEach((b) => (b.onclick = () => {
+    const [id, mins] = b.dataset.ciMore.split(':');
+    update((s) => {
+      const a = s.assignments.find((x) => x.id === id);
+      if (+mins) a.estimate = Math.max(estimateOf(a), a.progress || 0) + +mins;
+      if (a.status === 'todo') a.status = 'doing';
+      s.checkins[id] = todayISO();
+    }, { workChanged: true });
+    checkinOpen = null;
+    rerender();
+    toast(+mins ? `Added ${fmtDur(+mins)}. Update your plan to fit it in.` : 'Okay. I\'ll check again tomorrow.');
+  }));
+  root.querySelector('[data-ci-due]')?.addEventListener('click', (e) => {
+    const id = e.currentTarget.dataset.ciDue;
+    update((s) => { s.checkins[id] = todayISO(); });
+    checkinOpen = null;
+    openTaskSheet(id, rerender);
+  });
+
+  // "How to study" for test blocks: read the notes or switch the study type.
+  root.querySelectorAll('[data-howto]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); howToSheet(b.dataset.howto, rerender); }));
+
   root.querySelectorAll('[data-push]').forEach((b) => (b.onclick = () => {
     const id = b.dataset.push;
     update((s) => { s.assignments.find((a) => a.id === id).deferUntil = addDays(date, 1); }, { workChanged: true });
@@ -116,6 +161,71 @@ export function render(root, app) {
     rerender();
     toast('Moved to tomorrow');
   }));
+}
+
+// Which assignment to ask "Are you finished?" about, if any:
+//  - its due date has passed, or it's due today and it's 3 PM or later, or
+//  - the time logged has reached the estimate.
+// After "Not yet", it waits until the next day.
+function pendingCheckin() {
+  const today = todayISO();
+  const now = nowMin();
+  const list = state.assignments
+    .filter((a) => a.status !== 'done' && state.checkins[a.id] !== today)
+    .sort((x, y) => x.due.localeCompare(y.due));
+  for (const a of list) {
+    const dl = daysBetween(today, a.due);
+    if (dl < 0) return { a, why: 'late' };
+    if (dl === 0 && now >= 15 * 60) return { a, why: 'due' };
+    if ((a.progress || 0) > 0 && a.progress >= estimateOf(a)) return { a, why: 'time' };
+  }
+  return null;
+}
+
+function checkinHtml({ a, why }) {
+  const reason = {
+    late: `It was ${a.type === 'test' ? 'on' : 'due'} ${fmtDate(a.due)}.`,
+    due: a.type === 'test' ? 'Your test was today.' : 'It\'s due today.',
+    time: `You've put in the ${fmtDur(estimateOf(a))} you planned.`,
+  }[why];
+  const q = a.type === 'test' && why !== 'time' ? 'Is this test done?' : 'Are you finished with this?';
+  if (checkinOpen === a.id) {
+    return `<div class="card tint2" style="margin-bottom:12px">
+      <p><strong>${esc(a.title)}</strong>: how much more time do you need?</p>
+      <div class="chips" style="margin-top:12px">
+        ${[15, 30, 60, 120].map((m) => `<button type="button" class="chip" data-ci-more="${a.id}:${m}">+${fmtDur(m)}</button>`).join('')}
+        <button type="button" class="chip" data-ci-more="${a.id}:0">Not sure</button>
+      </div>
+      ${why === 'late' || why === 'due' ? `<button type="button" class="btn text sm" style="margin-top:8px" data-ci-due="${a.id}">Got an extension? Change the due date</button>` : ''}
+    </div>`;
+  }
+  return `<div class="card tint2" style="margin-bottom:12px">
+    <p class="small muted">${reason}</p>
+    <p style="margin-top:4px">${q} <strong>${esc(a.title)}</strong></p>
+    <div class="row gap" style="margin-top:12px">
+      <button type="button" class="btn primary grow sm" data-ci-done="${a.id}">Yes, finished</button>
+      <button type="button" class="btn ghost grow sm" data-ci-notyet="${a.id}">Not yet</button>
+    </div>
+  </div>`;
+}
+
+function howToSheet(id, rerender) {
+  const a = assignmentById(id);
+  if (!a) return;
+  const s = openSheet(`<h2 class="sheet-title">How to study</h2><p class="small muted">${esc(a.title)}</p><div data-st style="margin-top:12px"></div>
+    <button type="button" class="btn primary block" style="margin-top:16px" data-close-sheet>Done</button>`);
+  const box = s.el.querySelector('[data-st]');
+  const draw = () => {
+    const cur = assignmentById(id).studyType || 'mixed';
+    box.innerHTML = studyTypeHtml(cur, null);
+    box.querySelectorAll('[data-stype]').forEach((b) => (b.onclick = () => {
+      update((st) => { st.assignments.find((x) => x.id === id).studyType = b.dataset.stype; });
+      draw();
+      rerender();
+    }));
+  };
+  draw();
+  s.el.querySelector('[data-close-sheet]').onclick = () => s.close();
 }
 
 function emptyState() {
@@ -174,7 +284,13 @@ function blockHtml(b, plan, isToday, now) {
     const a = assignmentById(b.assignmentId);
     const title = a ? esc(a.title) : 'Removed task';
     const cls = a && classById(a.classId);
-    const tip = a && a.type === 'test' ? `<div class="meta">📝 ${esc(TEST_PROMPTS[(b.start / 5) % TEST_PROMPTS.length | 0])}</div>` : '';
+    let tip = '';
+    if (a && a.type === 'test') {
+      const nth = plan.blocks.filter((x) => x.type === 'work' && x.assignmentId === a.id && x.start < b.start).length;
+      const step = studyStep(a, daysBetween(plan.date, a.due), nth);
+      tip = `<div class="step">📝 ${esc(step)}</div>
+        <button type="button" class="step-link" data-howto="${a.id}">How to study · ${esc(studyTypeOf(a).name)}</button>`;
+    }
     const st = b.status === 'done' ? ' done' : b.status === 'missed' ? ' missed' : '';
     return `<div class="tl">${time}
       <div class="blk${nowCls}${st}">
@@ -246,10 +362,10 @@ function planView(plan, isToday) {
     const a = pick.type === 'work' ? assignmentById(pick.assignmentId) : null;
     const name = a ? a.title : pick.type === 'break' ? 'Break' : pick.type === 'free' ? 'Free time' : pick.label;
     const eyebrow = cur ? `Now · until ${fmtTime(pick.end)}` : `Next · ${fmtTime(pick.start)}`;
-    html += `<div class="card now-card soft"><div class="eyebrow">${eyebrow}</div><h2>${esc(name)}</h2>
+    html += `<div class="card now-card"><div class="eyebrow">${eyebrow}</div><h2>${esc(name)}</h2>
       ${pick.type === 'work' ? `<p class="small" style="margin-top:6px">Phone away, one task, ${fmtDur(pick.end - pick.start)}.</p>` : ''}</div>`;
   } else if (isToday && plan.blocks.some((b) => b.type === 'work')) {
-    html += `<div class="card now-card soft"><div class="eyebrow">Done for today</div><h2>That's the plan. Nice work.</h2></div>`;
+    html += `<div class="card now-card"><div class="eyebrow">Done for today</div><h2>That's the plan. Nice work.</h2></div>`;
   }
 
   // Overload: honest about what didn't fit, with ways to make room.
@@ -293,7 +409,6 @@ function toggleBlock(date, blockId, rerender, forceDone = false) {
   if (!b) return;
   const len = b.end - b.start;
   const nowDone = forceDone || b.status !== 'done';
-  let finished = null;
   update((s) => {
     const blk = s.plans[date].blocks.find((x) => x.id === blockId);
     const a = s.assignments.find((x) => x.id === blk.assignmentId);
@@ -302,7 +417,6 @@ function toggleBlock(date, blockId, rerender, forceDone = false) {
       if (a) {
         a.progress = (a.progress || 0) + len;
         if (a.status === 'todo') a.status = 'doing';
-        if (a.status !== 'done' && a.progress >= estimateOf(a)) finished = a.id;
       }
     } else if (!nowDone) {
       blk.status = 'pending';
@@ -310,14 +424,6 @@ function toggleBlock(date, blockId, rerender, forceDone = false) {
     }
   });
   rerender();
-  if (finished) {
-    const a = assignmentById(finished);
-    toast(`That covers your estimate for "${a.title}". Finished?`, {
-      label: 'Mark completed',
-      run: () => {
-        update((s) => { const x = s.assignments.find((y) => y.id === finished); x.status = 'done'; x.completedAt = Date.now(); }, { workChanged: true });
-        rerender();
-      },
-    });
-  }
+  // If this block used up the planned time, the "Are you finished?" card appears at the top.
+  if (nowDone && day === 'today' && pendingCheckin()?.why === 'time') window.scrollTo({ top: 0, behavior: 'smooth' });
 }

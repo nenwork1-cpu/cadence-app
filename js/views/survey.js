@@ -1,6 +1,6 @@
 // Required first-open survey. About a minute, all taps, "not sure" always allowed.
 import { state, update, SLOTS, GRID_START } from '../store.js';
-import { PALETTES, applyPalette, nextPalette, paletteById, CLASS_COLORS } from '../palettes.js';
+import { PALETTES, applyPalette, nextPalette, paletteById, paletteStrip, paletteLabel, CLASS_COLORS } from '../palettes.js';
 import { METHODS, suggestedMethod } from '../science.js';
 import { esc, openPage, uid, toMin, fmtTime } from '../util.js';
 
@@ -11,7 +11,7 @@ const SCHOOL_END = ['14:00', '14:30', '15:00', '15:30', '16:00'];
 
 export function openSurvey(app) {
   const d = {
-    palette: state.profile.palette || 'sage',
+    palette: paletteById(state.profile.palette).id,
     level: null, schoolStart: null, schoolEnd: null, skipSchool: false,
     chronotype: null, bedtime: null, breakStyle: null,
     activities: new Set(), custom: [],
@@ -52,12 +52,13 @@ export function openSurvey(app) {
         return {
           body: `
             <h1>Pick a look</h1>
-            <p class="lead">Tap the card to try another palette. Dark mode follows your phone.</p>
+            <p class="lead">Tap the card to try another palette. You can change it later in Me.</p>
             <div class="card preview-card" data-cycle role="button" aria-label="Try the next palette">
-              <div class="pv-head"><strong>Today</strong><span class="badge ev-moderate">${esc(p.name)}</span></div>
-              <div class="blk"><span class="bar" style="background:var(--accent)"></span>
-                <div class="body"><div class="title">History essay</div><div class="meta">4:00 – 4:40 PM</div></div></div>
+              <div class="pv-head"><strong>${esc(paletteLabel(p))}</strong>
+                <span class="row" style="gap:4px">${paletteStrip(p.id).map((c) => `<span style="width:14px;height:14px;border-radius:50%;background:${c}"></span>`).join('')}</span></div>
+              <div class="card now-card" style="padding:12px 14px"><div class="eyebrow">Now · until 4:40 PM</div><div class="title" style="font-weight:600;margin-top:2px">History essay</div></div>
               <div class="blk break" style="margin-top:8px"><div class="body"><div class="title">Break · 10m</div><div class="meta">Step outside for a minute</div></div></div>
+              <div class="blk free" style="margin-top:8px"><div class="body"><div class="title">Free time · 1h</div><div class="meta">Maybe: Walk, Reading</div></div></div>
               <button type="button" class="btn primary block pv-btn" tabindex="-1">Build my schedule</button>
             </div>
             <div class="pal-dots">${PALETTES.map((x) => `<span class="${x.id === d.palette ? 'on' : ''}"></span>`).join('')}</div>`,

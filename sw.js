@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app files so Cadence opens without internet.
 // Bump VERSION whenever app files change so phones pick up the new version.
-const VERSION = 'cadence-v2';
+const VERSION = 'cadence-v6';
 const FILES = [
   './',
   'index.html',

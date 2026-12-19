@@ -1,7 +1,7 @@
 // Add tab: a whole page just for entering work.
 import { update, newAssignment } from '../store.js';
 import { uid, toast, fmtDue } from '../util.js';
-import { renderTaskForm, blankDraft, finalDifficulty, finalPriority, rememberClass } from './taskform.js';
+import { renderTaskForm, blankDraft, finalDifficulty, finalPriority, finalStudyType, rememberClass } from './taskform.js';
 
 let draft = null; // kept while switching tabs so nothing typed is lost
 
@@ -26,6 +26,7 @@ export function render(root, app) {
         estimate: d.estimate,
         difficulty: finalDifficulty(d),
         priority: finalPriority(d),
+        studyType: finalStudyType(d),
       });
       update((st) => st.assignments.push(a), { workChanged: true });
       rememberClass(d.classId);

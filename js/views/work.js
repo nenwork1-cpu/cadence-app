@@ -2,7 +2,7 @@
 import { state, update, classById, assignmentById } from '../store.js';
 import { PERSONAL_COLOR } from '../palettes.js';
 import { esc, todayISO, daysBetween, fmtDue, fmtDur, openSheet, toast, confirmSheet } from '../util.js';
-import { renderTaskForm, draftFrom, finalDifficulty, finalPriority } from './taskform.js';
+import { renderTaskForm, draftFrom, finalDifficulty, finalPriority, finalStudyType } from './taskform.js';
 import { estimateOf } from '../scheduler.js';
 
 let view = 'active';   // 'active' | 'done'
@@ -94,6 +94,7 @@ export function openTaskSheet(id, rerender) {
         Object.assign(x, {
           title: dd.title, type: dd.type, classId: dd.classId, due: dd.due,
           estimate: dd.estimate, difficulty: finalDifficulty(dd), priority: finalPriority(dd),
+          studyType: finalStudyType(dd),
           status, completedAt: status === 'done' ? (x.completedAt || Date.now()) : null,
         });
       }, { workChanged: true });

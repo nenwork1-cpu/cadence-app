@@ -1,6 +1,6 @@
 // Me tab: routine, classes, free-time list, method, survey answers, look, backup.
 import { state, update, replaceState, resetAll, ROUTINE_LABELS, SLOTS } from '../store.js';
-import { PALETTES, paletteById, nextPalette } from '../palettes.js';
+import { paletteById, nextPalette, paletteStrip, paletteLabel } from '../palettes.js';
 import { METHODS, EVIDENCE, SCIENCE } from '../science.js';
 import {
   esc, uid, todayISO, fmtDate, fmtTime, toMin, openSheet, openPage, toast, confirmSheet, daysBetween,
@@ -38,7 +38,7 @@ export function render(root, app, opts = {}) {
     <div class="section-title">Classes</div>
     <div class="card list">
       ${state.classes.map((c) => `<button type="button" class="list-row" data-class="${c.id}"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${c.color}"></span><span class="lr-main">${esc(c.name)}</span>${CHEV}</button>`).join('')}
-      <button type="button" class="list-row" data-newclass><span class="lr-main" style="color:var(--accent);font-weight:600">+ Add a class</span></button>
+      <button type="button" class="list-row" data-newclass><span class="lr-main" style="color:var(--link);font-weight:500">+ Add a class</span></button>
     </div>
 
     <div class="section-title">Free-time activities</div>
@@ -73,10 +73,10 @@ export function render(root, app, opts = {}) {
     <div class="section-title">Look</div>
     <div class="card">
       <button type="button" class="list-row" data-palette style="border:0">
-        <span style="width:34px;height:34px;border-radius:10px;background:var(--accent)"></span>
-        <span class="lr-main"><strong>${esc(pal.name)}</strong><div class="lr-sub">Tap to try the next palette</div></span>
+        <span class="lr-main"><strong>${esc(paletteLabel(pal))}</strong><div class="lr-sub">Tap to try the next palette</div></span>
+        <span class="row" style="gap:4px">${paletteStrip(pal.id).map((c) => `<span style="width:16px;height:16px;border-radius:50%;background:${c};box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></span>`).join('')}</span>
       </button>
-      <p class="tiny muted" style="margin-top:6px">Dark mode follows your phone's setting.</p>
+      
     </div>
 
     <div class="section-title">Backup</div>
