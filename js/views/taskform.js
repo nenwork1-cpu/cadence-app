@@ -1,0 +1,236 @@
+// The assignment form, shared by the Add tab and the edit sheet.
+// Only title and due date are required; everything else has a suggestion
+// the student can accept or change.
+import { state, update } from '../store.js';
+import { CLASS_COLORS, PERSONAL_COLOR } from '../palettes.js';
+import { TEST_PROMPTS } from '../science.js';
+import { esc, uid, todayISO, addDays, fmtDate, daysBetween, openSheet, toast } from '../util.js';
+
+const ESTIMATES = [15, 30, 45, 60, 90, 120, 180];
+const estLabel = (m) => (m < 60 ? `${m}m` : m % 60 ? `${Math.floor(m / 60)}.5h` : `${m / 60}h`);
+const DIFF = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
+const PRIO = { low: 'Low', normal: 'Normal', high: 'High' };
+
+export function blankDraft() {
+  return {
+    title: '', type: 'assignment', classId: lastClassId(),
+    due: addDays(todayISO(), 1), estimate: null,
+    difficulty: null, priority: null, // null = use the suggestion
+    customEst: false,
+  };
+}
+let lastClass = null;
+const lastClassId = () => (state.classes.some((c) => c.id === lastClass) ? lastClass : null);
+export const rememberClass = (id) => (lastClass = id);
+
+export function draftFrom(a) {
+  return {
+    title: a.title, type: a.type, classId: a.classId, due: a.due,
+    estimate: a.estimate, difficulty: a.difficulty, priority: a.priority,
+    customEst: a.estimate != null && !ESTIMATES.includes(a.estimate),
+  };
+}
+
+export function suggestDifficulty(d) {
+  if (d.type === 'test') return 3;
+  if (d.estimate != null && d.estimate >= 90) return 3;
+  if (d.estimate != null && d.estimate <= 20) return 1;
+  return 2;
+}
+export function suggestPriority(d) {
+  const n = daysBetween(todayISO(), d.due);
+  if (n <= 1 || (d.type === 'test' && n <= 3)) return 'high';
+  if (n > 14) return 'low';
+  return 'normal';
+}
+export const finalDifficulty = (d) => d.difficulty ?? suggestDifficulty(d);
+export const finalPriority = (d) => d.priority ?? suggestPriority(d);
+
+export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit, footer = '' }) {
+  const sDiff = suggestDifficulty(d);
+  const sPrio = suggestPriority(d);
+  const today = todayISO();
+  const dueChips = [[today, 'Today'], [addDays(today, 1), 'Tomorrow']];
+  const customDue = !dueChips.some(([v]) => v === d.due);
+
+  el.innerHTML = `
+    <form class="stack-lg" novalidate>
+      <label class="field">
+        <span class="sr-only">Title</span>
+        <input class="input title-input" name="title" placeholder="What do you need to do?" value="${esc(d.title)}" maxlength="120" autocomplete="off" enterkeyhint="done">
+      </label>
+
+      <div class="seg" role="group" aria-label="Type">
+        <button type="button" data-type="assignment" aria-pressed="${d.type === 'assignment'}">Assignment</button>
+        <button type="button" data-type="test" aria-pressed="${d.type === 'test'}">Test or quiz</button>
+      </div>
+
+      <div class="field">
+        <span class="label">${d.type === 'test' ? 'Test date' : 'Due'}</span>
+        <div class="chips">
+          ${dueChips.map(([v, l]) => `<button type="button" class="chip" data-due="${v}" aria-pressed="${d.due === v}">${l}</button>`).join('')}
+          <button type="button" class="chip" data-pickdate aria-pressed="${customDue}">📅 ${customDue ? esc(fmtDate(d.due)) : 'Pick a date'}</button>
+        </div>
+        ${customDue || d.pickOpen ? `
+          <label class="field" style="margin-top:12px">
+            <span class="sr-only">Due date</span>
+            <input class="input" type="date" name="due" value="${d.due}" min="${addDays(today, -30)}" max="${addDays(today, 365)}">
+          </label>` : ''}
+      </div>
+
+      <div class="field">
+        <span class="label">Class</span>
+        <div class="chips">
+          <button type="button" class="chip" data-class="" aria-pressed="${d.classId == null}"><span class="dot" style="background:${PERSONAL_COLOR}"></span>Personal</button>
+          ${state.classes.map((c) => `<button type="button" class="chip" data-class="${c.id}" aria-pressed="${d.classId === c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join('')}
+          <button type="button" class="chip" data-newclass>+ New class</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">How long will it take?</span>
+        <div class="chips">
+          ${ESTIMATES.map((m) => `<button type="button" class="chip" data-est="${m}" aria-pressed="${!d.customEst && d.estimate === m}">${estLabel(m)}</button>`).join('')}
+          <button type="button" class="chip" data-estother aria-pressed="${d.customEst}">Other</button>
+        </div>
+        ${d.customEst ? `<div class="row gap" style="margin-top:10px"><input class="input" type="number" inputmode="numeric" name="estmin" min="5" max="600" step="5" value="${d.estimate ?? ''}" placeholder="Minutes" style="max-width:140px"><span class="muted">minutes</span></div>` : ''}
+        <span class="hint">Most people underestimate how long work takes. Round up a little.</span>
+      </div>
+
+      <details class="more" ${d.difficulty || d.priority ? 'open' : ''}>
+        <summary>More details (optional)</summary>
+        <div class="stack-lg">
+          <div class="field">
+            <span class="label">Difficulty</span>
+            <div class="chips">
+              ${[1, 2, 3].map((v) => `<button type="button" class="chip" data-diff="${v}" aria-pressed="${(d.difficulty ?? sDiff) === v}">${DIFF[v]}${d.difficulty == null && sDiff === v ? ' <span class="sugg">Suggested</span>' : ''}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Priority</span>
+            <div class="chips">
+              ${Object.keys(PRIO).map((v) => `<button type="button" class="chip" data-prio="${v}" aria-pressed="${(d.priority ?? sPrio) === v}">${PRIO[v]}${d.priority == null && sPrio === v ? ' <span class="sugg">Suggested</span>' : ''}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+      </details>
+
+      ${d.type === 'test' ? testTips() : ''}
+
+      <button type="submit" class="btn primary block">${esc(submitLabel)}</button>
+      ${footer}
+    </form>`;
+
+  const form = el.querySelector('form');
+  const rerender = () => renderTaskForm(el, d, { submitLabel, onSubmit, footer });
+  const titleEl = form.querySelector('[name="title"]');
+  titleEl.oninput = () => (d.title = titleEl.value);
+  const dueEl = form.querySelector('[name="due"]');
+  // Update in place (no re-render) so typing a date on a keyboard isn't interrupted.
+  if (dueEl) dueEl.onchange = () => {
+    if (!dueEl.value) return;
+    d.due = dueEl.value;
+    d.pickOpen = true;
+    const quick = [...el.querySelectorAll('[data-due]')];
+    quick.forEach((b) => b.setAttribute('aria-pressed', b.dataset.due === d.due));
+    const custom = !quick.some((b) => b.dataset.due === d.due);
+    const pick = el.querySelector('[data-pickdate]');
+    pick.setAttribute('aria-pressed', custom);
+    pick.textContent = `📅 ${custom ? fmtDate(d.due) : 'Pick a date'}`;
+  };
+  // "Pick a date" shows a real date field and opens the phone's calendar right away.
+  el.querySelector('[data-pickdate]').onclick = () => {
+    d.pickOpen = true;
+    rerender();
+    const input = el.querySelector('[name="due"]');
+    if (!input) return;
+    input.focus();
+    try { input.showPicker(); } catch { /* older browsers: the visible field still works */ }
+  };
+  if (form.estmin) form.estmin.oninput = () => { const v = parseInt(form.estmin.value, 10); d.estimate = v > 0 ? v : null; };
+
+  el.querySelectorAll('[data-type]').forEach((b) => (b.onclick = () => { d.type = b.dataset.type; rerender(); }));
+  el.querySelectorAll('[data-due]').forEach((b) => (b.onclick = () => { d.due = b.dataset.due; d.pickOpen = false; rerender(); }));
+  el.querySelectorAll('[data-class]').forEach((b) => (b.onclick = () => { d.classId = b.dataset.class || null; rerender(); }));
+  el.querySelectorAll('[data-est]').forEach((b) => (b.onclick = () => { d.estimate = +b.dataset.est; d.customEst = false; rerender(); }));
+  el.querySelectorAll('[data-estother]').forEach((b) => (b.onclick = () => {
+    d.customEst = true; rerender(); el.querySelector('[name="estmin"]')?.focus();
+  }));
+  el.querySelectorAll('[data-diff]').forEach((b) => (b.onclick = () => { d.difficulty = +b.dataset.diff; rerender(); }));
+  el.querySelectorAll('[data-prio]').forEach((b) => (b.onclick = () => { d.priority = b.dataset.prio; rerender(); }));
+  el.querySelectorAll('[data-newclass]').forEach((b) => (b.onclick = () => classSheet(null, (c) => { d.classId = c.id; rerender(); })));
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    d.title = titleEl.value.trim();
+    if (!d.title) {
+      toast('Give it a title first');
+      titleEl.focus();
+      return;
+    }
+    onSubmit(d);
+  };
+}
+
+function testTips() {
+  return `<div class="card soft">
+    <strong>How to study for this</strong>
+    <ul class="small" style="margin:8px 0 0;padding-left:20px">
+      ${TEST_PROMPTS.slice(0, 3).map((p) => `<li style="margin-top:4px">${esc(p)}</li>`).join('')}
+    </ul>
+    <p class="tiny muted" style="margin-top:8px">Quizzing yourself beats rereading. (Dunlosky et al., 2013)</p>
+  </div>`;
+}
+
+// Create or edit a class. Students pick the color.
+export function classSheet(cls, onSaved) {
+  const draft = cls ? { ...cls } : {
+    name: '',
+    color: (CLASS_COLORS.find((c) => !state.classes.some((x) => x.color === c.hex)) || CLASS_COLORS[0]).hex,
+  };
+  const s = openSheet(`
+    <h2 class="sheet-title">${cls ? 'Edit class' : 'New class'}</h2>
+    <form class="stack-lg">
+      <input class="input" name="name" placeholder="Class name, like Biology" value="${esc(draft.name)}" maxlength="40" autocomplete="off">
+      <div class="field"><span class="label">Color</span>
+        <div class="swatches">${CLASS_COLORS.map((c) => `<button type="button" class="swatch" data-color="${c.hex}" style="background:${c.hex}" aria-label="${c.name}" aria-pressed="${draft.color === c.hex}"></button>`).join('')}</div>
+      </div>
+      <div class="row gap">
+        ${cls ? '<button type="button" class="btn ghost" data-del>Delete</button>' : ''}
+        <button type="submit" class="btn primary grow">Save</button>
+      </div>
+    </form>`);
+  const f = s.el.querySelector('form');
+  const nameEl = f.querySelector('[name="name"]');
+  setTimeout(() => !cls && nameEl.focus(), 250);
+  s.el.querySelectorAll('[data-color]').forEach((b) => (b.onclick = () => {
+    draft.color = b.dataset.color;
+    s.el.querySelectorAll('[data-color]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  }));
+  s.el.querySelector('[data-del]')?.addEventListener('click', () => {
+    update((st) => {
+      st.classes = st.classes.filter((c) => c.id !== cls.id);
+      st.assignments.forEach((a) => { if (a.classId === cls.id) a.classId = null; });
+    });
+    s.close();
+    toast('Class deleted. Its work moved to Personal.');
+    onSaved && onSaved(null);
+  });
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const name = nameEl.value.trim();
+    if (!name) return nameEl.focus();
+    let saved;
+    update((st) => {
+      if (cls) {
+        saved = st.classes.find((c) => c.id === cls.id);
+        Object.assign(saved, { name, color: draft.color });
+      } else {
+        saved = { id: uid(), name, color: draft.color };
+        st.classes.push(saved);
+      }
+    });
+    s.close();
+    onSaved && onSaved(saved);
+  };
+}
