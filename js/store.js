@@ -28,7 +28,7 @@ export function defaultState() {
       chronotype: null,     // 'morning' | 'evening' | 'between'
       bedtime: '22:30',
       breakStyle: null,     // 'short' | 'long' | 'unsure'
-      palette: 'studio',
+      palette: 'cartoon',
       method: 'balanced',   // default study method
     },
     classes: [],            // { id, name, color }

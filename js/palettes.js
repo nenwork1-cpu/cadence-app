@@ -27,7 +27,42 @@ const MEANING_DARK = {
 };
 
 export const PALETTES = [
-  // ---------- Originals, light ----------
+  // ---------- Art styles (first: they're the default look) ----------
+  // Each art look has six bright "art" colors (a1..a6). They fill the Now card,
+  // breaks, free time, tips, the active tab, selected choices, badges and the
+  // routine bars. Text on them is always black, so they work in light and dark.
+  // a1 = Now card · a2 = breaks · a3 = free time / done · a4 = tips / info
+  // a5 = wind-down, "due soon" · a6 = extra accent (tabs, choices, routine)
+
+  // Cartoon: flat saturated color with thick black outlines, like a comic panel.
+  artLook('cartoon', 'Cartoon', false, {
+    bg: '#FFFFFF', surface: '#FFFFFF', line: '#000000', edge: '#000000',
+    text: '#000000', text2: '#4A454C', busy: '#E5E5E5',
+    primary: '#1E3AFF', onPrimary: '#FFFFFF', link: '#1E3AFF',
+  }, ['#E8FF3B', '#FF6FB5', '#2ED47E', '#6EC8FF', '#FF9F1C', '#B58CFF']),
+  // Cartoon at night: ink-navy page, cream outlines, candy colors
+  // (tangerine, aqua, grape, sky, cherry, sunflower).
+  artLook('cartoondark', 'Cartoon', true, {
+    bg: '#14121A', surface: '#221F2B', line: '#F4F1E8', edge: '#F4F1E8',
+    text: '#F4F1E8', text2: '#C9C3D6', busy: '#2C2836',
+    primary: '#FF8A1F', onPrimary: '#000000', link: '#7CC4FF',
+  }, ['#FF8A1F', '#26E0D0', '#B98CFF', '#7CC4FF', '#FF5C6C', '#FFD23F']),
+
+  // Loud Art: the app is a gallery wall and the colored cards are the art.
+  artLook('loud', 'Loud Art', false, {
+    bg: '#FFFFFF', surface: '#FFFFFF', line: '#000000', edge: '#000000',
+    text: '#000000', text2: '#4F4F4F', busy: '#F2F2F2',
+    primary: '#000000', onPrimary: '#FFFFFF', link: '#000000',
+  }, ['#FFE14D', '#FF9BCB', '#86E3BC', '#AFC0FF', '#FFB680', '#D9B8FF']),
+  // Loud Art after dark: a black gallery with white hairlines and neon-bright
+  // pieces (coral, cyan, lime, violet, magenta, gold).
+  artLook('louddark', 'Loud Art', true, {
+    bg: '#0E0E10', surface: '#17171A', line: '#E8E8E8', edge: '#FFFFFF',
+    text: '#FFFFFF', text2: '#B8B8B8', busy: '#232327',
+    primary: '#FFFFFF', onPrimary: '#000000', link: '#FFFFFF',
+  }, ['#FF7A59', '#4CD4FF', '#C6F432', '#A98BFF', '#FF6FD8', '#FFC83D']),
+
+  // ---------- Originals (light) ----------
   {
     id: 'studio', name: 'Studio', dark: false, look: 'base',
     bg: '#F2F0E9', surface: '#FFFFFF', line: '#E2DED3', edge: '#141212',
@@ -42,42 +77,6 @@ export const PALETTES = [
     primary: '#5B1F76', onPrimary: '#FFFFFF', // Royal Plum
     h1: ['#E2DCF6', '#5B1F76'], h2: ['#F0F4FE', '#2C4A8A'], h3: ['#F1F5C4', '#4F560A'], h4: ['#EEEAF8', '#4A3A6E'],
   },
-
-  // ---------- Art styles ----------
-  // Each art look has six bright "art" colors (a1..a6). They fill the Now card,
-  // breaks, free time, tips, the active tab, selected choices, badges and the
-  // routine bars. Text on them is always black, so they work in light and dark.
-  // a1 = Now card · a2 = breaks · a3 = free time / done · a4 = tips / info
-  // a5 = wind-down, "due soon" · a6 = extra accent (tabs, choices, routine)
-
-  // Loud Art: the app is a gallery wall and the colored cards are the art.
-  artLook('loud', 'Loud Art', false, {
-    bg: '#FFFFFF', surface: '#FFFFFF', line: '#000000', edge: '#000000',
-    text: '#000000', text2: '#4F4F4F', busy: '#F2F2F2',
-    primary: '#000000', onPrimary: '#FFFFFF', link: '#000000',
-  }, ['#FFE14D', '#FF9BCB', '#86E3BC', '#AFC0FF', '#FFB680', '#D9B8FF']),
-  // Cartoon: flat saturated color with thick black outlines, like a comic panel.
-  artLook('cartoon', 'Cartoon', false, {
-    bg: '#FFFFFF', surface: '#FFFFFF', line: '#000000', edge: '#000000',
-    text: '#000000', text2: '#4A454C', busy: '#E5E5E5',
-    primary: '#1E3AFF', onPrimary: '#FFFFFF', link: '#1E3AFF',
-  }, ['#E8FF3B', '#FF6FB5', '#2ED47E', '#6EC8FF', '#FF9F1C', '#B58CFF']),
-
-  // ---------- Dark ----------
-  // Loud Art after dark: a black gallery with white hairlines and neon-bright
-  // pieces (coral, cyan, lime, violet, magenta, gold).
-  artLook('louddark', 'Loud Art', true, {
-    bg: '#0E0E10', surface: '#17171A', line: '#E8E8E8', edge: '#FFFFFF',
-    text: '#FFFFFF', text2: '#B8B8B8', busy: '#232327',
-    primary: '#FFFFFF', onPrimary: '#000000', link: '#FFFFFF',
-  }, ['#FF7A59', '#4CD4FF', '#C6F432', '#A98BFF', '#FF6FD8', '#FFC83D']),
-  // Cartoon at night: ink-navy page, cream outlines, candy colors
-  // (tangerine, aqua, grape, sky, cherry, sunflower).
-  artLook('cartoondark', 'Cartoon', true, {
-    bg: '#14121A', surface: '#221F2B', line: '#F4F1E8', edge: '#F4F1E8',
-    text: '#F4F1E8', text2: '#C9C3D6', busy: '#2C2836',
-    primary: '#FF8A1F', onPrimary: '#000000', link: '#7CC4FF',
-  }, ['#FF8A1F', '#26E0D0', '#B98CFF', '#7CC4FF', '#FF5C6C', '#FFD23F']),
 ];
 
 function artLook(id, name, dark, base, art) {
