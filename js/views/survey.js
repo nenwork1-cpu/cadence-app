@@ -3,6 +3,7 @@ import { state, update, SLOTS, GRID_START } from '../store.js';
 import { PALETTES, applyPalette, nextPalette, paletteById, paletteStrip, paletteLabel, CLASS_COLORS } from '../palettes.js';
 import { METHODS, suggestedMethod } from '../science.js';
 import { esc, openPage, uid, toMin, fmtTime } from '../util.js';
+import { icon } from '../icons.js';
 
 const ACTIVITY_IDEAS = ['Walk', 'Gym', 'Reading', 'Music', 'Drawing', 'Gaming', 'Friends', 'Sports', 'Cooking', 'Shows'];
 const BEDTIMES = ['21:30', '22:00', '22:30', '23:00', '23:30', '00:00', '00:30'];
@@ -41,7 +42,7 @@ export function openSurvey(app) {
     switch (name) {
       case 'welcome': return {
         body: `
-          <img class="welcome-mark" src="icons/icon.svg" alt="">
+          <img class="welcome-mark mark-base" src="icons/icon.svg" alt=""><img class="welcome-mark mark-loud" src="icons/mark-loud.svg" alt=""><img class="welcome-mark mark-cartoon" src="icons/mark-cartoon.svg" alt="">
           <h1>Hi, I'm Cadence.</h1>
           <p class="lead">A calm planner that builds your study schedule using what research says actually works.</p>
           <p class="lead">Let's set things up. It takes about a minute, and you can change any answer later.</p>`,
@@ -69,9 +70,9 @@ export function openSurvey(app) {
         body: `<h1>Where are you in school?</h1>
           <p class="lead">This sets sensible defaults.</p>
           <div class="options">
-            ${option('level', 'hs', 'High school', '', '🎒')}
-            ${option('level', 'college', 'College', '', '🎓')}
-            ${option('level', 'other', 'Something else', '', '📚')}
+            ${option('level', 'hs', 'High school', '', icon('backpack', '🎒'))}
+            ${option('level', 'college', 'College', '', icon('gradcap', '🎓'))}
+            ${option('level', 'other', 'Something else', '', icon('books', '📚'))}
           </div>`,
         ok: !!d.level,
       };
@@ -103,10 +104,10 @@ export function openSurvey(app) {
         body: `<h1>When does your brain work best?</h1>
           <p class="lead">Cadence times your hardest work to your sharpest hours.</p>
           <div class="options">
-            ${option('chronotype', 'morning', 'Morning person', 'Sharper earlier in the day', '🌅')}
-            ${option('chronotype', 'evening', 'Night person', 'Sharper later in the day', '🌙')}
-            ${option('chronotype', 'between', 'Somewhere in between', '', '⛅')}
-            ${option('chronotype', 'unsure', 'Not sure', 'That\'s fine. We\'ll use the middle setting.', '🤷')}
+            ${option('chronotype', 'morning', 'Morning person', 'Sharper earlier in the day', icon('sunrise', '🌅'))}
+            ${option('chronotype', 'evening', 'Night person', 'Sharper later in the day', icon('moon', '🌙'))}
+            ${option('chronotype', 'between', 'Somewhere in between', '', icon('cloudsun', '⛅'))}
+            ${option('chronotype', 'unsure', 'Not sure', 'That\'s fine. We\'ll use the middle setting.', icon('question', '🤷'))}
           </div>`,
         ok: !!d.chronotype,
       };
@@ -123,9 +124,9 @@ export function openSurvey(app) {
         body: `<h1>How do you like your breaks?</h1>
           <p class="lead">This picks your starting study method. You can switch any day.</p>
           <div class="options">
-            ${option('breakStyle', 'short', 'Short and frequent', 'Like 25 minutes on, 5 off', '⏱️')}
-            ${option('breakStyle', 'long', 'Fewer and longer', 'Like 50 minutes on, 10 off', '🧘')}
-            ${option('breakStyle', 'unsure', 'Not sure', 'Start with a balanced mix', '🤷')}
+            ${option('breakStyle', 'short', 'Short and frequent', 'Like 25 minutes on, 5 off', icon('timer', '⏱️'))}
+            ${option('breakStyle', 'long', 'Fewer and longer', 'Like 50 minutes on, 10 off', icon('leaf', '🧘'))}
+            ${option('breakStyle', 'unsure', 'Not sure', 'Start with a balanced mix', icon('question', '🤷'))}
           </div>
           ${d.breakStyle ? `<div class="card soft" style="margin-top:16px"><strong>Suggested: ${METHODS[suggestedMethod(d.breakStyle)].name}</strong><p class="small muted" style="margin-top:4px">${METHODS[suggestedMethod(d.breakStyle)].tagline}</p></div>` : ''}`,
         ok: !!d.breakStyle,
@@ -147,8 +148,8 @@ export function openSurvey(app) {
         body: `<h1>You're all set.</h1>
           <p class="lead">Two quick things make your first plan much better:</p>
           <div class="options">
-            <button type="button" class="option" data-finish="routine"><span class="emo">🗓️</span><span><span class="t">Set up my week</span><br><span class="d">Mark class, job and practice times</span></span></button>
-            <button type="button" class="option" data-finish="add"><span class="emo">✏️</span><span><span class="t">Add my first assignment</span><br><span class="d">Title and due date is enough</span></span></button>
+            <button type="button" class="option" data-finish="routine"><span class="emo">${icon('calendar', '🗓️')}</span><span><span class="t">Set up my week</span><br><span class="d">Mark class, job and practice times</span></span></button>
+            <button type="button" class="option" data-finish="add"><span class="emo">${icon('pencil', '✏️')}</span><span><span class="t">Add my first assignment</span><br><span class="d">Title and due date is enough</span></span></button>
           </div>`,
         next: 'Go to Today', ok: true, finish: 'today',
       };

@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app files so Cadence opens without internet.
 // Bump VERSION whenever app files change so phones pick up the new version.
-const VERSION = 'cadence-v6';
+const VERSION = 'cadence-v11';
 const FILES = [
   './',
   'index.html',
@@ -10,6 +10,7 @@ const FILES = [
   'js/util.js',
   'js/store.js',
   'js/palettes.js',
+  'js/icons.js',
   'js/science.js',
   'js/scheduler.js',
   'js/views/survey.js',
@@ -20,6 +21,8 @@ const FILES = [
   'js/views/me.js',
   'js/views/routine.js',
   'icons/icon.svg',
+  'icons/mark-loud.svg',
+  'icons/mark-cartoon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',

@@ -1,9 +1,12 @@
 // The assignment form, shared by the Add tab and the edit sheet.
-// Only title and due date are required; everything else has a suggestion
+// Title, due date, class and length are required: the button stays off until
+// all four are filled in. Difficulty, priority and study type have suggestions
 // the student can accept or change.
+// Also the smaller extracurricular form (name, length, date only).
 import { state, update } from '../store.js';
 import { CLASS_COLORS, PERSONAL_COLOR } from '../palettes.js';
 import { STUDY_TYPES } from '../science.js';
+import { icon } from '../icons.js';
 import { esc, uid, todayISO, addDays, fmtDate, daysBetween, openSheet, toast } from '../util.js';
 
 const ESTIMATES = [15, 30, 45, 60, 90, 120, 180];
@@ -13,20 +16,17 @@ const PRIO = { low: 'Low', normal: 'Normal', high: 'High' };
 
 export function blankDraft() {
   return {
-    title: '', type: 'assignment', classId: lastClassId(),
-    due: addDays(todayISO(), 1), estimate: null,
+    title: '', type: 'assignment', classId: null, classSet: false,
+    due: null, estimate: null,
     difficulty: null, priority: null, // null = use the suggestion
     studyType: null,
     customEst: false,
   };
 }
-let lastClass = null;
-const lastClassId = () => (state.classes.some((c) => c.id === lastClass) ? lastClass : null);
-export const rememberClass = (id) => (lastClass = id);
 
 export function draftFrom(a) {
   return {
-    title: a.title, type: a.type, classId: a.classId, due: a.due,
+    title: a.title, type: a.type, classId: a.classId, classSet: true, due: a.due,
     estimate: a.estimate, difficulty: a.difficulty, priority: a.priority,
     studyType: a.studyType ?? null,
     customEst: a.estimate != null && !ESTIMATES.includes(a.estimate),
@@ -40,6 +40,7 @@ export function suggestDifficulty(d) {
   return 2;
 }
 export function suggestPriority(d) {
+  if (!d.due) return 'normal';
   const n = daysBetween(todayISO(), d.due);
   if (n <= 1 || (d.type === 'test' && n <= 3)) return 'high';
   if (n > 14) return 'low';
@@ -53,7 +54,7 @@ export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit
   const sPrio = suggestPriority(d);
   const today = todayISO();
   const dueChips = [[today, 'Today'], [addDays(today, 1), 'Tomorrow']];
-  const customDue = !dueChips.some(([v]) => v === d.due);
+  const customDue = !!d.due && !dueChips.some(([v]) => v === d.due);
 
   el.innerHTML = `
     <form class="stack-lg" novalidate>
@@ -71,20 +72,20 @@ export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit
         <span class="label">${d.type === 'test' ? 'Test date' : 'Due'}</span>
         <div class="chips">
           ${dueChips.map(([v, l]) => `<button type="button" class="chip" data-due="${v}" aria-pressed="${d.due === v}">${l}</button>`).join('')}
-          <button type="button" class="chip" data-pickdate aria-pressed="${customDue}">📅 ${customDue ? esc(fmtDate(d.due)) : 'Pick a date'}</button>
+          <button type="button" class="chip" data-pickdate aria-pressed="${customDue}">${icon('calendar', '📅', true)} ${customDue ? esc(fmtDate(d.due)) : 'Pick a date'}</button>
         </div>
         ${customDue || d.pickOpen ? `
           <label class="field" style="margin-top:12px">
             <span class="sr-only">Due date</span>
-            <input class="input" type="date" name="due" value="${d.due}" min="${addDays(today, -30)}" max="${addDays(today, 365)}">
+            <input class="input" type="date" name="due" value="${d.due || ''}" min="${addDays(today, -30)}" max="${addDays(today, 365)}">
           </label>` : ''}
       </div>
 
       <div class="field">
         <span class="label">Class</span>
         <div class="chips">
-          <button type="button" class="chip" data-class="" aria-pressed="${d.classId == null}"><span class="dot" style="background:${PERSONAL_COLOR}"></span>Personal</button>
-          ${state.classes.map((c) => `<button type="button" class="chip" data-class="${c.id}" aria-pressed="${d.classId === c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join('')}
+          <button type="button" class="chip" data-class="" aria-pressed="${d.classSet && d.classId == null}"><span class="dot" style="background:${PERSONAL_COLOR}"></span>Personal</button>
+          ${state.classes.map((c) => `<button type="button" class="chip" data-class="${c.id}" aria-pressed="${d.classSet && d.classId === c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join('')}
           <button type="button" class="chip" data-newclass>+ New class</button>
         </div>
       </div>
@@ -119,13 +120,17 @@ export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit
         </div>
       </details>
 
-      <button type="submit" class="btn primary block">${esc(submitLabel)}</button>
+      <div>
+        <button type="submit" class="btn primary block">${esc(submitLabel)}</button>
+        <p class="hint small muted" data-missing style="margin-top:8px;text-align:center"></p>
+      </div>
       ${footer}
     </form>`;
 
   const form = el.querySelector('form');
   const rerender = () => renderTaskForm(el, d, { submitLabel, onSubmit, footer });
   const titleEl = form.querySelector('[name="title"]');
+  const sync = () => syncSubmit(form, missingFor(d));
   // Redraw only the study-type picker, so typing in the title isn't interrupted.
   const bindStudyType = () => el.querySelectorAll('[data-stype]').forEach((b) => (b.onclick = () => {
     d.studyType = b.dataset.stype;
@@ -140,6 +145,7 @@ export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit
   let typing = null;
   titleEl.oninput = () => {
     d.title = titleEl.value;
+    sync();
     if (d.type !== 'test') return;
     clearTimeout(typing);
     typing = setTimeout(refreshStudyType, 250);
@@ -155,7 +161,8 @@ export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit
     const custom = !quick.some((b) => b.dataset.due === d.due);
     const pick = el.querySelector('[data-pickdate]');
     pick.setAttribute('aria-pressed', custom);
-    pick.textContent = `📅 ${custom ? fmtDate(d.due) : 'Pick a date'}`;
+    pick.innerHTML = `${icon('calendar', '📅', true)} ${custom ? esc(fmtDate(d.due)) : 'Pick a date'}`;
+    sync();
   };
   // "Pick a date" shows a real date field and opens the phone's calendar right away.
   el.querySelector('[data-pickdate]').onclick = () => {
@@ -166,7 +173,7 @@ export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit
     input.focus();
     try { input.showPicker(); } catch { /* older browsers: the visible field still works */ }
   };
-  if (form.estmin) form.estmin.oninput = () => { const v = parseInt(form.estmin.value, 10); d.estimate = v > 0 ? v : null; };
+  if (form.estmin) form.estmin.oninput = () => { const v = parseInt(form.estmin.value, 10); d.estimate = v > 0 ? v : null; sync(); };
 
   el.querySelectorAll('[data-type]').forEach((b) => (b.onclick = () => { d.type = b.dataset.type; rerender(); }));
   el.querySelectorAll('[data-due]').forEach((b) => (b.onclick = () => { d.due = b.dataset.due; d.pickOpen = false; rerender(); }));
@@ -174,6 +181,7 @@ export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit
   el.querySelectorAll('[data-class]').forEach((b) => (b.onclick = () => {
     if ((b.dataset.class || null) !== d.classId) d.studyType = null;
     d.classId = b.dataset.class || null;
+    d.classSet = true;
     rerender();
   }));
   el.querySelectorAll('[data-est]').forEach((b) => (b.onclick = () => { d.estimate = +b.dataset.est; d.customEst = false; rerender(); }));
@@ -183,18 +191,103 @@ export function renderTaskForm(el, d, { submitLabel = 'Add to my list', onSubmit
   bindStudyType();
   el.querySelectorAll('[data-diff]').forEach((b) => (b.onclick = () => { d.difficulty = +b.dataset.diff; rerender(); }));
   el.querySelectorAll('[data-prio]').forEach((b) => (b.onclick = () => { d.priority = b.dataset.prio; rerender(); }));
-  el.querySelectorAll('[data-newclass]').forEach((b) => (b.onclick = () => classSheet(null, (c) => { if (c) { d.classId = c.id; d.studyType = null; } rerender(); })));
+  el.querySelectorAll('[data-newclass]').forEach((b) => (b.onclick = () => classSheet(null, (c) => { if (c) { d.classId = c.id; d.classSet = true; d.studyType = null; } rerender(); })));
+  sync();
 
   form.onsubmit = (e) => {
     e.preventDefault();
     d.title = titleEl.value.trim();
-    if (!d.title) {
-      toast('Give it a title first');
-      titleEl.focus();
+    const missing = missingFor(d);
+    if (missing.length) {
+      syncSubmit(form, missing);
+      if (!d.title) titleEl.focus();
       return;
     }
     onSubmit(d);
   };
+}
+
+// What still has to be filled in before the work can be saved.
+function missingFor(d, extra = false) {
+  const out = [];
+  if (!(d.title || '').trim()) out.push(extra ? 'a name' : 'a title');
+  if (!d.due) out.push(extra ? 'a date' : 'a due date');
+  if (!extra && !d.classSet) out.push('a class');
+  if (!(d.estimate > 0)) out.push('how long it takes');
+  return out;
+}
+const listWords = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+function syncSubmit(form, missing) {
+  const btn = form.querySelector('[type="submit"]');
+  btn.disabled = missing.length > 0;
+  const note = form.querySelector('[data-missing]');
+  if (note) note.textContent = missing.length ? `Still needed: ${listWords(missing)}.` : '';
+}
+
+// ---------- Extracurricular time ----------
+// A smaller form: what it is, how long, and by when. No class, type,
+// difficulty or study type. The planner fits it around schoolwork.
+const EXTRA_ESTIMATES = [30, 45, 60, 90, 120];
+export const blankExtra = () => ({ title: '', due: null, estimate: null, customEst: false, pickOpen: false });
+
+export function renderExtraForm(el, d, { submitLabel = 'Add extracurricular', onSubmit, footer = '' }) {
+  const today = todayISO();
+  const dueChips = [[today, 'Today'], [addDays(today, 1), 'Tomorrow']];
+  const customDue = !!d.due && !dueChips.some(([v]) => v === d.due);
+  el.innerHTML = `
+    <form class="stack" novalidate>
+      <label class="field">
+        <span class="sr-only">Activity</span>
+        <input class="input" name="title" placeholder="Activity, like piano practice or robotics" value="${esc(d.title)}" maxlength="80" autocomplete="off" enterkeyhint="done">
+      </label>
+      <div class="field">
+        <span class="label">How much time?</span>
+        <div class="chips">
+          ${EXTRA_ESTIMATES.map((m) => `<button type="button" class="chip" data-xest="${m}" aria-pressed="${!d.customEst && d.estimate === m}">${estLabel(m)}</button>`).join('')}
+          <button type="button" class="chip" data-xestother aria-pressed="${d.customEst}">Other</button>
+        </div>
+        ${d.customEst ? `<div class="row gap" style="margin-top:10px"><input class="input" type="number" inputmode="numeric" name="estmin" min="5" max="600" step="5" value="${d.estimate ?? ''}" placeholder="Minutes" style="max-width:140px"><span class="muted">minutes</span></div>` : ''}
+      </div>
+      <div class="field">
+        <span class="label">Get it done by</span>
+        <div class="chips">
+          ${dueChips.map(([v, l]) => `<button type="button" class="chip" data-xdue="${v}" aria-pressed="${d.due === v}">${l}</button>`).join('')}
+          <button type="button" class="chip" data-xpick aria-pressed="${customDue}">${icon('calendar', '📅', true)} ${customDue ? esc(fmtDate(d.due)) : 'Pick a date'}</button>
+        </div>
+        ${customDue || d.pickOpen ? `<input class="input" type="date" name="due" value="${d.due || ''}" min="${today}" max="${addDays(today, 365)}" style="margin-top:10px">` : ''}
+      </div>
+      <div>
+        <button type="submit" class="btn soft block">${esc(submitLabel)}</button>
+        <p class="hint small muted" data-missing style="margin-top:8px;text-align:center"></p>
+      </div>
+      ${footer}
+    </form>`;
+
+  const form = el.querySelector('form');
+  const rerender = () => renderExtraForm(el, d, { submitLabel, onSubmit, footer });
+  const sync = () => syncSubmit(form, missingFor(d, true));
+  const titleEl = form.querySelector('[name="title"]');
+  titleEl.oninput = () => { d.title = titleEl.value; sync(); };
+  el.querySelectorAll('[data-xest]').forEach((b) => (b.onclick = () => { d.estimate = +b.dataset.xest; d.customEst = false; rerender(); }));
+  el.querySelector('[data-xestother]').onclick = () => { d.customEst = true; rerender(); el.querySelector('[name="estmin"]')?.focus(); };
+  if (form.estmin) form.estmin.oninput = () => { const v = parseInt(form.estmin.value, 10); d.estimate = v > 0 ? v : null; sync(); };
+  el.querySelectorAll('[data-xdue]').forEach((b) => (b.onclick = () => { d.due = b.dataset.xdue; d.pickOpen = false; rerender(); }));
+  el.querySelector('[data-xpick]').onclick = () => {
+    d.pickOpen = true; rerender();
+    const input = el.querySelector('[name="due"]');
+    if (!input) return;
+    input.focus();
+    try { input.showPicker(); } catch { /* the visible field still works */ }
+  };
+  const dueEl = form.querySelector('[name="due"]');
+  if (dueEl) dueEl.onchange = () => { if (dueEl.value) { d.due = dueEl.value; d.pickOpen = true; rerender(); } };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    d.title = titleEl.value.trim();
+    if (missingFor(d, true).length) return sync();
+    onSubmit(d);
+  };
+  sync();
 }
 
 // Guess a study type. Only a suggestion, and it updates live as the

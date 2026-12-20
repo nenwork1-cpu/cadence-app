@@ -1,9 +1,10 @@
 // Work tab: everything entered, with status.
 import { state, update, classById, assignmentById } from '../store.js';
-import { PERSONAL_COLOR } from '../palettes.js';
+import { PERSONAL_COLOR, EXTRA_COLOR } from '../palettes.js';
 import { esc, todayISO, daysBetween, fmtDue, fmtDur, openSheet, toast, confirmSheet } from '../util.js';
-import { renderTaskForm, draftFrom, finalDifficulty, finalPriority, finalStudyType } from './taskform.js';
+import { renderTaskForm, renderExtraForm, draftFrom, finalDifficulty, finalPriority, finalStudyType } from './taskform.js';
 import { estimateOf } from '../scheduler.js';
+import { icon } from '../icons.js';
 
 let view = 'active';   // 'active' | 'done'
 let filter = 'all';    // 'all' | 'personal' | classId
@@ -12,21 +13,21 @@ const STATUS = { todo: 'Not started', doing: 'In progress', done: 'Completed' };
 const DIFF = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 const PR = { high: 0, normal: 1, low: 2 };
 
-export const colorOf = (a) => classById(a.classId)?.color || PERSONAL_COLOR;
+export const colorOf = (a) => (a.type === 'extra' ? EXTRA_COLOR : classById(a.classId)?.color || PERSONAL_COLOR);
+export const groupName = (a) => (a.type === 'extra' ? 'Extracurricular' : classById(a.classId)?.name || 'Personal');
 
 export function taskRow(a) {
   const n = daysBetween(todayISO(), a.due);
   const dueCls = a.status === 'done' ? '' : n < 0 ? 'due-late' : n <= 1 ? 'due-soon' : '';
-  const dueIcon = a.status !== 'done' && n < 0 ? '⚠︎ ' : '';
-  const cls = classById(a.classId);
+  const dueIcon = a.status !== 'done' && n < 0 ? icon('warning', '⚠︎', true) + ' ' : '';
   return `
     <div class="task ${a.status === 'done' ? 'done' : ''}" data-id="${a.id}">
       <span class="bar" style="background:${colorOf(a)}"></span>
       <div class="body" data-open="${a.id}" role="button" tabindex="0">
-        <div class="title">${a.type === 'test' ? '📝 ' : ''}${esc(a.title)}</div>
+        <div class="title">${a.type === 'test' ? icon('note', '📝', true) + ' ' : a.type === 'extra' ? icon('target', '🎯', true) + ' ' : ''}${esc(a.title)}</div>
         <div class="meta">
           <span class="${dueCls}">${dueIcon}${a.status === 'done' ? 'Completed' : fmtDue(a.due)}</span>
-          <span>${esc(cls ? cls.name : 'Personal')}</span>
+          <span>${esc(groupName(a))}</span>
           ${a.status !== 'done' ? `<span>${fmtDur(estimateOf(a))}${a.estimate == null ? '?' : ''}</span>` : ''}
           ${a.status === 'doing' ? '<span class="badge st-doing">In progress</span>' : ''}
         </div>
@@ -85,16 +86,21 @@ export function openTaskSheet(id, rerender) {
     s.el.querySelectorAll('[data-status]').forEach((x) => x.setAttribute('aria-pressed', x === b));
   }));
 
-  renderTaskForm(s.el.querySelector('[data-form]'), d, {
+  const isExtra = a.type === 'extra';
+  (isExtra ? renderExtraForm : renderTaskForm)(s.el.querySelector('[data-form]'), d, {
     submitLabel: 'Save changes',
     footer: '<button type="button" class="btn text block" data-delete style="color:var(--late)">Delete</button>',
     onSubmit: (dd) => {
       update((st) => {
         const x = st.assignments.find((y) => y.id === id);
         Object.assign(x, {
-          title: dd.title, type: dd.type, classId: dd.classId, due: dd.due,
-          estimate: dd.estimate, difficulty: finalDifficulty(dd), priority: finalPriority(dd),
-          studyType: finalStudyType(dd),
+          ...(isExtra
+            ? { title: dd.title, due: dd.due, estimate: dd.estimate }
+            : {
+              title: dd.title, type: dd.type, classId: dd.classId, due: dd.due,
+              estimate: dd.estimate, difficulty: finalDifficulty(dd), priority: finalPriority(dd),
+              studyType: finalStudyType(dd),
+            }),
           status, completedAt: status === 'done' ? (x.completedAt || Date.now()) : null,
         });
       }, { workChanged: true });
@@ -115,9 +121,12 @@ export function openTaskSheet(id, rerender) {
 
 export function render(root, app) {
   const rerender = () => render(root, app);
-  if (filter !== 'all' && filter !== 'personal' && !classById(filter)) filter = 'all';
+  if (filter !== 'all' && filter !== 'personal' && filter !== 'extra' && !classById(filter)) filter = 'all';
+  const hasExtra = state.assignments.some((a) => a.type === 'extra');
   const today = todayISO();
-  const match = (a) => filter === 'all' || (filter === 'personal' ? a.classId == null : a.classId === filter);
+  const match = (a) => filter === 'all'
+    || (filter === 'extra' ? a.type === 'extra'
+      : filter === 'personal' ? a.classId == null && a.type !== 'extra' : a.classId === filter);
   const active = state.assignments.filter((a) => a.status !== 'done' && match(a))
     .sort((x, y) => x.due.localeCompare(y.due) || (PR[x.priority] ?? 1) - (PR[y.priority] ?? 1));
   const done = state.assignments.filter((a) => a.status === 'done' && match(a))
@@ -160,11 +169,12 @@ export function render(root, app) {
       <button type="button" data-view="active" aria-pressed="${view === 'active'}">To do</button>
       <button type="button" data-view="done" aria-pressed="${view === 'done'}">Completed</button>
     </div>
-    ${state.classes.length ? `
+    ${state.classes.length || hasExtra ? `
       <div class="chips" style="margin-top:14px">
         <button type="button" class="chip" data-filter="all" aria-pressed="${filter === 'all'}">All</button>
         <button type="button" class="chip" data-filter="personal" aria-pressed="${filter === 'personal'}"><span class="dot" style="background:${PERSONAL_COLOR}"></span>Personal</button>
         ${state.classes.map((c) => `<button type="button" class="chip" data-filter="${c.id}" aria-pressed="${filter === c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join('')}
+        ${hasExtra ? `<button type="button" class="chip" data-filter="extra" aria-pressed="${filter === 'extra'}"><span class="dot" style="background:${EXTRA_COLOR}"></span>Extracurricular</button>` : ''}
       </div>` : ''}
     ${body}`;
 

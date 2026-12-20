@@ -2,6 +2,7 @@
 import { state, update, assignmentById, classById } from '../store.js';
 import { METHODS, EVIDENCE, studyStep, studyTypeOf } from '../science.js';
 import { studyTypeHtml } from './taskform.js';
+import { icon } from '../icons.js';
 import {
   buildPlan, rebuildFromNow, defaultWindow, isStale, weekCheck, estimateOf, windDownMin,
 } from '../scheduler.js';
@@ -9,7 +10,7 @@ import {
   esc, todayISO, addDays, fmtLongDate, fmtTime, fmtTimeShort, fmtDur, fmtDue, nowMin,
   toMin, fromMin, toast, DAY_SHORT, weekday, parseISO, daysBetween, fmtDate, openSheet,
 } from '../util.js';
-import { colorOf, openTaskSheet } from './work.js';
+import { colorOf, groupName, openTaskSheet } from './work.js';
 
 let day = 'today';      // 'today' | 'tomorrow'
 let form = null;        // { date, start, end, method } while choosing
@@ -53,7 +54,7 @@ export function render(root, app) {
   const urgentOverflow = plan && plan.overflow.some((o) => o.urgent);
   if (wk && !urgentOverflow) {
     html += `<div class="card warn" style="margin-bottom:12px">
-      <h3>⚠︎ Heads up</h3>
+      <h3>${icon('warning', '⚠︎', true)} Heads up</h3>
       <p style="margin-top:6px">About <strong>${fmtDur(Math.round(wk.demand / 5) * 5)}</strong> of work is ${fmtDue(wk.due).toLowerCase()}, but you have about <strong>${fmtDur(Math.max(0, Math.round(wk.cap / 5) * 5))}</strong> of study time before then.</p>
       <p class="small" style="margin-top:6px">Try starting bigger tasks today, trimming estimates, or asking about an extension early.</p>
     </div>`;
@@ -283,12 +284,12 @@ function blockHtml(b, plan, isToday, now) {
   if (b.type === 'work') {
     const a = assignmentById(b.assignmentId);
     const title = a ? esc(a.title) : 'Removed task';
-    const cls = a && classById(a.classId);
+    const group = a ? groupName(a) : '';
     let tip = '';
     if (a && a.type === 'test') {
       const nth = plan.blocks.filter((x) => x.type === 'work' && x.assignmentId === a.id && x.start < b.start).length;
       const step = studyStep(a, daysBetween(plan.date, a.due), nth);
-      tip = `<div class="step">📝 ${esc(step)}</div>
+      tip = `<div class="step">${icon('note', '📝', true)} ${esc(step)}</div>
         <button type="button" class="step-link" data-howto="${a.id}">How to study · ${esc(studyTypeOf(a).name)}</button>`;
     }
     const st = b.status === 'done' ? ' done' : b.status === 'missed' ? ' missed' : '';
@@ -297,7 +298,7 @@ function blockHtml(b, plan, isToday, now) {
         <span class="bar" style="background:${a ? colorOf(a) : 'var(--line)'}"></span>
         <div class="body" ${a ? `data-task="${a.id}" role="button"` : ''}>
           <div class="title">${title}</div>
-          <div class="meta">${range} · ${fmtDur(len)}${cls ? ` · ${esc(cls.name)}` : ''}${b.status === 'missed' ? ' · Missed' : ''}</div>
+          <div class="meta">${range} · ${fmtDur(len)}${group ? ` · ${esc(group)}` : ''}${b.status === 'missed' ? ' · Missed' : ''}</div>
           ${tip}
         </div>
         <button type="button" class="check" role="checkbox" aria-checked="${b.status === 'done'}" aria-label="Mark this block done" data-block="${b.id}">${ICON.check}</button>
@@ -363,7 +364,7 @@ function planView(plan, isToday) {
     const name = a ? a.title : pick.type === 'break' ? 'Break' : pick.type === 'free' ? 'Free time' : pick.label;
     const eyebrow = cur ? `Now · until ${fmtTime(pick.end)}` : `Next · ${fmtTime(pick.start)}`;
     html += `<div class="card now-card"><div class="eyebrow">${eyebrow}</div><h2>${esc(name)}</h2>
-      ${pick.type === 'work' ? `<p class="small" style="margin-top:6px">Phone away, one task, ${fmtDur(pick.end - pick.start)}.</p>` : ''}</div>`;
+      ${pick.type === 'work' ? `<p class="small" style="margin-top:6px">${a && a.type === 'extra' ? `Extracurricular time, ${fmtDur(pick.end - pick.start)}. A change of pace from schoolwork.` : `Phone away, one task, ${fmtDur(pick.end - pick.start)}.`}</p>` : ''}</div>`;
   } else if (isToday && plan.blocks.some((b) => b.type === 'work')) {
     html += `<div class="card now-card"><div class="eyebrow">Done for today</div><h2>That's the plan. Nice work.</h2></div>`;
   }
@@ -375,7 +376,7 @@ function planView(plan, isToday) {
     const plannedIds = new Set(plan.blocks.filter((b) => b.type === 'work' && b.status === 'pending' && (!isToday || b.end > now)).map((b) => b.assignmentId));
     const pushable = state.assignments.filter((a) => plannedIds.has(a.id) && a.status !== 'done' && fmtDue(a.due) !== 'Due today' && fmtDue(a.due) !== 'Due tomorrow' && !fmtDue(a.due).includes('late'));
     html += `<div class="card ${urgent.length ? 'alert' : 'warn'}" style="margin-top:12px">
-      <h3 style="${urgent.length ? 'color:var(--late)' : ''}">⚠︎ Not everything fits</h3>
+      <h3 style="${urgent.length ? 'color:var(--late)' : ''}">${icon('warning', '⚠︎', true)} Not everything fits</h3>
       ${urgent.length ? `<p class="small" style="margin-top:6px">These are due soon and don't fit in your window:</p>
         <ul class="small" style="margin:6px 0 0;padding-left:20px">${urgent.map((o) => {
           const a = assignmentById(o.id);

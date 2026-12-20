@@ -46,8 +46,8 @@ export function newAssignment(fields) {
   return {
     id: fields.id,
     title: '',
-    type: 'assignment',     // 'assignment' | 'test'
-    classId: null,          // null = personal
+    type: 'assignment',     // 'assignment' | 'test' | 'extra' (extracurricular time)
+    classId: null,          // null = personal (always null for 'extra')
     due: addDays(todayISO(), 1),
     estimate: null,         // minutes
     difficulty: null,       // 1 easy, 2 medium, 3 hard

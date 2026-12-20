@@ -33,6 +33,13 @@ No study has found one "optimal" work/break ratio. The three methods are reasona
 - Brief, occasional breaks from a task can prevent the usual drop in focus over long stretches. ([Ariga & Lleras, 2011, *Cognition*](https://pubmed.ncbi.nlm.nih.gov/21211793/)) A later study questions how general this is.
 - It keeps the "harder first" finding above, then alternates lighter and heavier tasks so two hard tasks never land back to back.
 
+### Rules every method shares
+**About 90 minutes on one assignment, then switch.** Long work is split: up to about 90 minutes, then a different task, then the rest later in the session. Short leftovers (under 30 minutes) stay together.
+- Mixing problem types *within* a subject is strongly supported (Rohrer et al., 2020, below). Mixing *across* unrelated subjects has no direct study showing it beats or loses to blocking.
+- The cap is a judgment call: it weighs the switching cost of changing tasks against the focus drop over long stretches (Ariga & Lleras, above) and the spacing benefit of coming back later. **Honest note:** no study names 90 minutes; it's about two Deep Blocks.
+
+**Extracurricular time goes where it costs schoolwork least.** Schoolwork gets the first, sharpest stretch. Extracurricular time sits between schoolwork stretches (after about an hour of work), where it also acts as a change of pace, instead of landing right before wind-down. For evening people whose plan starts before noon, it goes first as a warm-up, so schoolwork lands later, closer to their best time (the synchrony effect above). When a day is overloaded, schoolwork due at the same time comes first.
+
 ### How the survey suggests a method (the student always decides)
 - "Short and frequent" breaks: Focus Sprints
 - "Fewer and longer" breaks: Deep Blocks
@@ -95,7 +102,13 @@ When a test is added, the student picks a study type, and Cadence suggests one f
 **Evidence on color and focus: weak.** The well-known "red improves detail, blue boosts creativity" result ([Mehta & Zhu, 2009](https://pubmed.ncbi.nlm.nih.gov/19197022/)) failed to replicate in larger studies. ([Steele, 2014, *Psychonomic Bulletin & Review*](https://link.springer.com/content/pdf/10.3758/s13423-013-0548-3.pdf)) Cadence makes **no claims** that its colors improve focus.
 
 What Cadence does instead:
-- Eight palettes: four light and four dark. They are built from two style references in `/design`. The light ones (Studio, Sage, Clay, Lilac) use a cream or lilac-white canvas with ink text. The dark ones (Aubergine, Midnight, Coal, Pine) use deep plum, navy, charcoal or green with one bright accent for the main button. All are flat, with no shadows and thin borders on things you can tap. On light palettes, light colors cover the big areas and darker colors go on small elements. Dark palettes flip that.
+- The base layout follows the Apple style reference in `/design/apple.md`: rounded cards, no gradients, tight dark type, pill-shaped buttons and fields.
+- Six looks, built from the style references in `/design`:
+  - Two original palettes keep the base layout and system font: Studio and Lilac (both light).
+  - **Loud Art** (`loud-art.md`), light and dark: a gallery wall with hairline outlines, Georgia for reading text, and sans headings and buttons. It has a floating pill tab bar and thin line drawings instead of emoji.
+  - **Cartoon** (`cartoon-art.md`), light and dark: square corners, thick outlines with a hard offset shadow, bold uppercase headings, and thick, square-ended drawings instead of emoji.
+  - Each art look has six bright colors. They go on the Now card, breaks, free time, wind-down, tips, the active tab, selected answers, badges, the survey progress bar and the routine bars. Text on them is always black, so they read the same in light and dark.
+- On light palettes, light colors cover the big areas and darker colors go on small elements. Dark palettes flip that.
 - Text meets WCAG AA contrast (4.5:1). This is checked for every palette and on every tint.
 - Color is never the only signal. Status and urgency always come with an icon or word, since about 1 in 12 men have a color-vision difference. The meaning colors (done, due soon, late) are the same in every palette.
 - Generous spacing, and no gamification (see 2c).

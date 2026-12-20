@@ -7,7 +7,9 @@
 //    all of it; later work is split evenly over the days left (spaced work).
 // 3. Choose what fits, most urgent first. Anything left over becomes an honest
 //    overload warning, never silent cramming.
-// 4. Order the chosen work by the study method, then lay it out with breaks.
+// 4. Order the chosen work by the study method, cap any one assignment at about
+//    90 minutes in a row, slot extracurricular time between schoolwork
+//    stretches, then lay it out with breaks.
 import { state, GRID_START, SLOTS, ROUTINE_LABELS } from './store.js';
 import { METHODS, BREAK_IDEAS } from './science.js';
 import { daysBetween, weekday, toMin, nowMin, roundUp, todayISO, addDays, uid } from './util.js';
@@ -107,7 +109,69 @@ function urgencyCmp(x, y) {
 }
 const diffOf = (c) => c.a.difficulty ?? 2;
 
-function orderFor(chunks, m, { chronotype, start }) {
+// Order the day: schoolwork first by the study method, then long stretches are
+// split, then extracurricular time is slotted in.
+function orderFor(chunks, m, opts) {
+  const isExtra = (c) => c.a.type === 'extra';
+  const school = orderSchool(chunks.filter((c) => !isExtra(c)), m, opts);
+  const extras = chunks.filter(isExtra).sort(urgencyCmp);
+  return placeExtras(capRuns(school), extras, opts);
+}
+
+// At most about 90 minutes on one assignment in a row. Longer work is split and
+// the rest comes back after the next task, so a long assignment becomes
+// math, break, history, break, math instead of hours of math. Short leftovers
+// stay together (splitting off 15 minutes would cost more than it gains).
+const RUN_CAP = 90;
+function capRuns(order) {
+  const q = order.map((c) => ({ ...c }));
+  const out = [];
+  const pulledBack = new Set();
+  while (q.length) {
+    const c = q.shift();
+    if (c.rem < RUN_CAP + 30) { out.push(c); continue; }
+    if (q.length) {
+      out.push({ ...c, rem: RUN_CAP });
+      q.splice(1, 0, { ...c, rem: c.rem - RUN_CAP });
+      continue;
+    }
+    // Long work is last in the day: move the task just before it into the
+    // middle instead (once per assignment), so it still gets a change of pace.
+    const prev = out[out.length - 1];
+    if (prev && prev.id !== c.id && !pulledBack.has(c.id)) {
+      pulledBack.add(c.id);
+      out.pop();
+      out.push({ ...c, rem: RUN_CAP });
+      q.push(prev, { ...c, rem: c.rem - RUN_CAP });
+      continue;
+    }
+    out.push(c);
+  }
+  return out;
+}
+
+// Extracurricular time goes where it costs schoolwork the least:
+// - Schoolwork gets the first, sharpest stretch of the session.
+// - Each extracurricular then sits between schoolwork stretches (after about an
+//   hour of work), where it doubles as a change of pace, instead of being
+//   pushed to the end of the night right before wind-down.
+// - Evening people whose plan starts before noon get it first, as a warm-up,
+//   so their schoolwork lands later when they're sharper.
+function placeExtras(school, extras, { chronotype, start }) {
+  if (!extras.length) return school;
+  if (!school.length) return extras;
+  if (chronotype === 'evening' && start < 12 * 60) return [...extras, ...school];
+  const out = [];
+  let since = 0, xi = 0;
+  school.forEach((c, i) => {
+    out.push(c);
+    since += c.rem;
+    if (since >= 60 && xi < extras.length && i < school.length - 1) { out.push(extras[xi++]); since = 0; }
+  });
+  return [...out, ...extras.slice(xi)];
+}
+
+function orderSchool(chunks, m, { chronotype, start }) {
   if (m.ordering === 'urgent') return [...chunks].sort(urgencyCmp);
   const hard = [...chunks].sort((x, y) => diffOf(y) - diffOf(x) || urgencyCmp(x, y));
   let order = hard;
